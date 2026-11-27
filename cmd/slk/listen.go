@@ -45,6 +45,8 @@ const (
 	listenEditCacheSize   = 10000
 	listenInfoRetryAfter  = time.Minute
 	listenShortConnection = 30 * time.Second
+	listenAPITimeout      = 30 * time.Second
+	listenStopGrace       = 3 * time.Second
 	listenMaxBackoff      = 30 * time.Second
 )
 
@@ -117,7 +119,11 @@ func runListen(args []string) int {
 		disableCore: listenDisableCoreDumps,
 		loadSession: loadListenSession,
 		newClient: func(token, cookie string) listenClient {
-			return slackclient.NewClient(token, cookie)
+			c := slackclient.NewClient(token, cookie)
+			// listen makes only short API calls (auth.test,
+			// conversations.info); none may stall the reconnect loop.
+			c.HTTPClient().Timeout = listenAPITimeout
+			return c
 		},
 		parentInterval: listenParentInterval,
 		startupTimeout: listenStartupTimeout,
@@ -152,6 +158,20 @@ func runListenWith(ctx context.Context, d listenDeps, args []string) int {
 	done := make(chan struct{})
 	defer close(done)
 	go listenWatchParent(done, d.getppid, d.parentInterval, d.exit)
+	// A signal must end us promptly even when a dial or an API call is
+	// stuck and the loop cannot notice the cancelled context.
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-done:
+			return
+		}
+		select {
+		case <-time.After(listenStopGrace):
+			d.exit(0)
+		case <-done:
+		}
+	}()
 	startup := time.AfterFunc(d.startupTimeout, func() {
 		fmt.Fprintln(d.stderr, "keychain prompt not answered in time")
 		d.exit(2)

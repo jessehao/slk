@@ -531,7 +531,9 @@ func (c *Client) StartWebSocket(handler EventHandler) error {
 	)
 
 	jar := newCookieJar(c.cookie)
-	dialer := &websocket.Dialer{Jar: jar}
+	// A zero Dialer has no handshake timeout: a blackholed connection
+	// would block reconnection until the OS gives up on TCP.
+	dialer := &websocket.Dialer{Jar: jar, HandshakeTimeout: 30 * time.Second}
 
 	conn, _, err := dialer.Dial(wsURL, wsUpgradeHeaders())
 	if err != nil {
