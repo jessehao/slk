@@ -242,7 +242,8 @@ func newCookieHTTPClient(dCookie string, env *slackhttp.Envelope) *http.Client {
 			// clients it builds; this literal has to opt in by hand.
 			Counter: slackhttp.DefaultCounter,
 		},
-		Jar: newCookieJar(dCookie),
+		Jar:           newCookieJar(dCookie),
+		CheckRedirect: slackOnlyRedirect,
 	}
 }
 
@@ -536,6 +537,8 @@ func (c *Client) StartWebSocket(handler EventHandler) error {
 	if err != nil {
 		return fmt.Errorf("websocket connect failed: %w", err)
 	}
+	// Cap a single frame so an oversized one cannot exhaust memory.
+	conn.SetReadLimit(64 << 20)
 	c.wsConn = conn
 	c.wsDone = make(chan struct{})
 

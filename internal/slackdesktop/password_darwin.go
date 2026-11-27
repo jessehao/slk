@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin && !cgo
 
 package slackdesktop
 
@@ -13,9 +13,11 @@ const safeStorageService = "Slack Safe Storage"
 // keyringPasswords fetches every "Slack Safe Storage" password from the macOS
 // login keychain by shelling out to /usr/bin/security.
 //
-// We deliberately shell out rather than use a Security.framework binding: the
-// release build sets CGO_ENABLED=0 (see .goreleaser.yaml) and cross-compiles
-// darwin from Linux, so a cgo keychain dependency would break the macOS build.
+// This is the fallback for builds without cgo. Builds with cgo (including the
+// darwin release build, see .goreleaser.yaml) use keychain_darwin.go, which
+// asks Security.framework directly: answering "Always Allow" to this file's
+// prompt grants /usr/bin/security itself, and through it every process on the
+// machine, access to the key.
 //
 // A machine that has run more than one Slack build carries more than one item
 // under this service name: the sandboxed App Store build stores its key under
