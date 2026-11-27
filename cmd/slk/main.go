@@ -68,6 +68,12 @@ func main() {
 		return
 	}
 
+	// `slk listen` streams NDJSON and never touches the debug log: like
+	// --open it runs before debuglog.Init, which would write slk-debug.log.
+	if len(os.Args) > 1 && os.Args[1] == "listen" {
+		os.Exit(runListen(os.Args[2:]))
+	}
+
 	// Debug log: when SLK_DEBUG is set, debuglog.Init opens
 	// slk-debug.log in cwd (truncating any prior session) and routes
 	// both the package-internal logger and the global stdlib log to
@@ -203,6 +209,9 @@ Usage:
   slk --remove-workspace  Remove a configured workspace (interactive)
   slk --list-workspaces   List configured workspaces (TeamID, Slug, Name)
   slk --open <permalink>  Open a Slack message link in the running slk
+  slk listen --json [--workspace <team id|domain|name>]
+                          Stream new messages as NDJSON, read-only, using the
+                          Slack desktop app's session
   slk --dump-sections     Dump raw users.channelSections.list JSON (diagnostic)
   slk export [flags]      Export a channel's messages and threads to Markdown
                           (see 'slk export --help')
